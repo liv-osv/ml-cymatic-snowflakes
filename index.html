@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<!-- created by Olivia S V + Claude for the MIT Media Lab holiday greeting, 2026 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chladni plate – Media Lab symbol (color)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; background: #1a1a1a; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 16px 0; box-sizing: border-box; min-height: 100vh; font-family: system-ui, sans-serif; }
+  /* the canvas is as large as 1200 px, but shrinks to fit both the width and the height of the window */
+  canvas { display: block; background: #000; width: min(1200px, 100vw, calc(100vh - 80px)); height: auto; aspect-ratio: 1 / 1; touch-action: none; cursor: crosshair; }
+  @supports (height: 100dvh) { canvas { width: min(1200px, 100vw, calc(100dvh - 80px)); } body { min-height: 100dvh; } }
+  .controls { margin-top: 10px; display: flex; gap: 18px; }
+  button { background: none; border: 0; padding: 2px 0; color: #777; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; cursor: pointer; }
+  #title { color: #F0F0F0; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 2px 0; }
+  #hz { color: #555; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 2px 0; min-width: 8ch; font-variant-numeric: tabular-nums; }
+  button:hover, button:focus-visible { color: #fff; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="plate" width="1200" height="1200"></canvas>
+<div class="controls">
+  <span id="title">cymatic &ldquo;snowflakes&rdquo;</span>
+  <button id="run">run</button>
+  <button id="reset">reset</button>
+  <span id="hz">0 Hz</span>
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   SETTINGS: the values most worth experimenting with
+------------------------------------------------------------------ */
+const W = 1200, H = 1200;         // canvas size in px
+const LOGO_SIZE   = 480;          // rendered logo width/height in px
+const GRAIN_JITTER = 1.6;         // px each grain is nudged off the grid at the start (0 = crisp edges)
+const DROPOUT      = 0.16;        // fraction of grains left out at the start, so the logo reads as loose salt
+const SPACING     = 2;            // px between salt grains at rest (smaller = more grains)
+const GRAIN       = 2;            // drawn size of each grain in px
+const PLATE       = 1200;         // square plate edge in px (centered); grains cannot leave it
+const SPEED       = 5;            // how strongly grains slide toward nodal lines
+const MAX_STEP    = 4;            // cap on px moved per frame by sliding
+const BOUNCE      = 30;           // how violently grains hop where the plate vibrates most
+const LEAP        = 0.06;         // chance per frame (scaled by vibration) of a long hop
+const LEAP_DIST   = 160;          // px radius of a long hop
+const EASE        = 0.06;         // how quickly the "frequency" follows the pointer (0-1)
+const SETTLE      = 0.992;
+const RETURN_DELAY = 4000;        // ms of pointer stillness before the grains drift back to the logo
+const RETURN_RATE  = [0.002, 0.045]; // slowest and fastest grain return speed (fraction of remaining distance per frame)        // per-frame decay of vibration energy once the pointer stops
+
+/* ---- control mapping ----
+   x = frequency: a mode "size" k sweeps from K_MIN (few, broad lines) to K_MAX (many, fine lines).
+   The ratio of horizontal to vertical wave number (n : m) wanders as k rises, so each
+   frequency lands on a different member of the pattern family, as on a real plate.
+   y = color of the grains (see PALETTE below). The symmetry mix w, which y used to control,
+   now drifts with k instead, so each frequency still lands on a different pattern. */
+const K_MIN = 2.0, K_MAX = 14;    // frequency range
+const RATIO_WANDER = 0.55;        // how far n:m departs from 1:1 as k rises (radians)
+/* Color: pointer y (top to bottom) moves each grain's color along this list. */
+const PALETTE = ['#ffffff', '#ccF9ff', '#07aef5', '#B4CFD4', '#D8E2E6', '#0D83B5'];
+const COLOR_RATE = [0.004, 0.08]; // slowest and fastest grain color change (fraction per frame), so grains differ for a while
+const HZ_MIN = 345, HZ_MAX = 6707;  // label range for the readout (matches your reference sheet)
+const CENTER_DOT   = 0.025;       // radius (fraction of plate) of the clamped-center node; 0 = off
+
+/* The Media Lab symbol, cropped to its bounds and embedded as a 300 px
+   PNG (white on transparent), so no separate file or local server is needed. */
+const LOGO_SRC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAEsCAYAAAB5fY51AAAE60lEQVR42u3av6oVVxjG4ffbe/AfBBuDeAfpYqNdCOIlCN5AilyEfaqUqW1S2NjkCmzsrSzEewh2KmfP/iyyhINYJSAzWc8Dm2Gfaliz+M2350x19x9JfkyyJjkEtmdNsiT5q6p+7+5jVa2WZT5LkntJ7lsKduDtOJalmDdY75Ocx8eExRadxl79aCkE63ApVILFFn3eoyYrGwFAsAAECxAsAMECECxAsAAEC0CwAMECECwAwQIEC0CwAAQLECwAwQIQLECwAAQLQLAAwQIQLADBAgQLQLAABAsQLADBAgQLQLAABAsQLADBAhAsQLAANmj54ntbkmnUuN5lKdhrsGze+aIFu/pJePDzENjLhPVrkptJzpZjKsckF0keJvktyTr+BtsNVlW9tgzz6u7vPb9kN8Hq7kM8y5h1uj4luWEp2NOE5afgnJNVVdXa3a4/8R4WgGABggUgWACCBQgWgGABCBYgWACCBSBYgGABCBaAYAGCBSBYAIIFCBaAYAEIFiBYAIIFIFiAYAEIFoBgAYIFIFiAYAEIFoBgAYIFIFgAggUIFoBgAQgWIFgAggUgWIBgAQgWgGABggUgWACCBQgWgGABCBYgWACCBSBYgGABCBaAYAGCBSBYgGABCBaAYAGCBSBYAIIFCBaAYAEIFiBYAIIFIFiAYAEIFoBgAYIFIFgAggUIFoBgAQgWIFgA38jS3ccktZPzXauqXbZpVXcvY99ajRmDVVWrZWAnPlTVKcnJUsw7Yf2c5FaS3uikdfm8XlTV391dJq25Jqtx/KG7H+WfRxlnyzLniP0qyd2dnO9PVfWyu48mw/94F+hequo0AvB8TC2LlWHTE1aSd2Oznjf6EP7yhHXhkk3tbLISrOM47iFY5ZJl9v9q+8+21xoABAtAsADBAhAsAMECBAtAsAAECxAsAMECECxAsAAEC0CwAMECECwAwQIEC0CwAAQLECwAwQIQLECwAAQLQLAAwQIQLECwAAQLQLAAwQIQLADBAgQLQLAA/p3FEkyvk5zGBx1womzalbEP7AUEi806j+ObJE+TfPSIYCo1puslyeMk343vJVhsb7dWncfxVZJfrMjEzwS6HwgWe9msleRoJaadsK7tabIWLJNWe+A+542qqrq713itAUCwAMECECwAwQIEC0CwAAQLECwAwQIQLECwAAQLQLAAwQIQLADBAgQLQLAABAsQLADBAhAsQLAABAtAsADBAhAsAMECBAtAsADBAhAsAMECBAtAsAAECxAsAMECECxAsAAEC0CwAMECECwAwQIEC0CwAAQLECwAwQIQLECwAAQLQLAAwQIQLADBAgQLQLAAwQIQLADBAgQLQLAABAsQLADBAhAsQLAABAtAsADBAhAsAMECBAtAsAAECxAsgG9n2dn5VnfXpSOTqaq2CoK1F2tVdXevNi4I1tZd7+5rSZbuXl2+uYarJBdVdWEpBGvrG/WzZ0k+fPE3/v9OSa4m+TPJk+4+VpUblmBt3h2XbGq3v3ITQ7A2q8eH+SasJYmfg4KVvT3HcHfNlK/fHFx7vIcFCBaAYAGCBSBYAIIFCBaAYAEIFiBYAIIFIFiAYAEIFoBgAYIFIFgAggUIFoBgAQgWIFgAggUgWIBgAQgWgGABggUgWIBgWQJAsAAECxAsAMECECxAsAAEC0CwAMEC2JRPbCulrWyPx68AAAAASUVORK5CYII=';
+
+/* ------------------------------------------------------------------ */
+const canvas = document.getElementById('plate');
+const ctx = canvas.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+const CW = Math.round(W * dpr), CH = Math.round(H * dpr);
+canvas.width = CW; canvas.height = CH;
+// grains are written straight into a pixel buffer, which allows a different color per grain
+const frameImg = ctx.createImageData(CW, CH);
+const buf32 = new Uint32Array(frameImg.data.buffer);
+const BLACK = 0xff000000;
+const GS = Math.max(1, Math.round(GRAIN * dpr));   // grain size in device pixels
+
+// 256-step lookup along the palette, packed as little-endian ABGR
+const LUT = (() => {
+  const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const stops = PALETTE.map(hex);
+  const out = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const p = i / 255 * (stops.length - 1);
+    const a = Math.min(stops.length - 2, Math.floor(p)), t = p - a;
+    const c = [0, 1, 2].map(k => Math.round(stops[a][k] + (stops[a + 1][k] - stops[a][k]) * t));
+    out[i] = (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
+  }
+  return out;
+})();
+
+const PX0 = (W - PLATE) / 2, PY0 = (H - PLATE) / 2;   // plate origin
+const CX = W / 2, CY = H / 2;                          // plate center
+let grains = null;          // Float32Array: x0, y0, x1, y1, ...
+let count = 0;
+
+let target = { x: 0, y: 0 };   // pointer position, 0-1 across the canvas
+let mode   = { n: 0.48, m: 1.94, w: 1 };   // current (eased) wave numbers and symmetry mix
+let energy = 0;                    // 0 = plate still, 1 = full vibration
+let auto = false;
+let disturbed = false;      // true once the grains have left the logo
+let returning = false;      // true while the grains drift back
+let lastActivity = 0;       // time of the last pointer movement
+let colorPos = null;        // per-grain position along the palette, 0 (white) to 1
+let colorRate = null;       // per-grain color speed
+let rates = null;           // per-grain return speed, so grains arrive at staggered times
+let lastMove = { x: null, y: null };
+
+/* ---- build the grain field from the logo's alpha channel ---- */
+function buildGrains(img) {
+  const off = document.createElement('canvas');
+  off.width = off.height = 300;
+  const octx = off.getContext('2d');
+  octx.drawImage(img, 0, 0, 300, 300);
+  const data = octx.getImageData(0, 0, 300, 300).data;
+  const pts = [];
+  const x0 = (W - LOGO_SIZE) / 2, y0 = (H - LOGO_SIZE) / 2;
+  for (let y = 0; y < LOGO_SIZE; y += SPACING) {
+    for (let x = 0; x < LOGO_SIZE; x += SPACING) {
+      const sx = Math.min(299, Math.floor(x / LOGO_SIZE * 300));
+      const sy = Math.min(299, Math.floor(y / LOGO_SIZE * 300));
+      if (data[(sy * 300 + sx) * 4 + 3] > 128 && Math.random() > DROPOUT) {
+        pts.push(x0 + x + (Math.random() - 0.5) * 2 * GRAIN_JITTER,
+                 y0 + y + (Math.random() - 0.5) * 2 * GRAIN_JITTER);
+      }
+    }
+  }
+  grains = Float32Array.from(pts);
+  count = pts.length / 2;
+  home = Float32Array.from(pts);
+  colorPos = new Float32Array(count);
+  colorRate = Float32Array.from({ length: count }, () => COLOR_RATE[0] + Math.random() * (COLOR_RATE[1] - COLOR_RATE[0]));
+  rates = Float32Array.from({ length: count }, () => RETURN_RATE[0] + Math.random() * (RETURN_RATE[1] - RETURN_RATE[0]));
+}
+let home = null;
+
+/* ---- Chladni function for a square plate with free edges ----
+   f(x,y) = cos(n*pi*x) cos(m*pi*y) + w * cos(m*pi*x) cos(n*pi*y),  x and y measured from the center
+   Nodal lines (f = 0) are where the plate does not move; grains collect there. */
+function step() {
+  const n = mode.n, m = mode.m, w = mode.w, PI = Math.PI;
+  const A = n * PI, B = m * PI;
+  const e = energy;
+  const eps2 = CENTER_DOT * CENTER_DOT;
+  for (let i = 0; i < count; i++) {
+    const gx = grains[2*i], gy = grains[2*i + 1];
+    // coordinates measured from the plate center, so every pattern is symmetric about it
+    const xi = (gx - CX) / PLATE, et = (gy - CY) / PLATE;
+
+    const cAx = Math.cos(A*xi), sAx = Math.sin(A*xi);
+    const cBx = Math.cos(B*xi), sBx = Math.sin(B*xi);
+    const cAy = Math.cos(A*et), sAy = Math.sin(A*et);
+    const cBy = Math.cos(B*et), sBy = Math.sin(B*et);
+
+    const f0  = cAx*cBy + w*cBx*cAy;
+    let fx = -A*sAx*cBy - w*B*sBx*cAy;
+    let fy = -B*cAx*sBy - w*A*cBx*sAy;
+
+    // the driver clamps the plate at its center: damp f to zero there so grains pool at a point
+    let f = f0;
+    if (eps2 > 0) {
+      const r2 = xi*xi + et*et, d = r2 + eps2, h = r2 / d;
+      const dh = 2 * eps2 / (d * d);
+      fx = h * fx + f0 * dh * xi;
+      fy = h * fy + f0 * dh * et;
+      f = f0 * h;
+    }
+    const g  = Math.hypot(fx, fy) || 1;
+
+    const af = Math.abs(f), sgn = f > 0 ? 1 : -1;
+    // slide downhill in |f|, toward the nearest nodal line
+    const s = Math.min(af * SPEED, MAX_STEP) * Math.min(1, e * 4);
+    let nx = gx - sgn * (fx / g) * s;
+    let ny = gy - sgn * (fy / g) * s;
+    // hop randomly in proportion to local vibration amplitude
+    const j = e * BOUNCE * af;
+    nx += (Math.random() - 0.5) * j;
+    ny += (Math.random() - 0.5) * j;
+    if (Math.random() < LEAP * e * af) {   // occasional long hop off a high-amplitude region
+      nx += (Math.random() - 0.5) * LEAP_DIST * 2;
+      ny += (Math.random() - 0.5) * LEAP_DIST * 2;
+    }
+
+    grains[2*i]     = Math.min(PX0 + PLATE, Math.max(PX0, nx));
+    grains[2*i + 1] = Math.min(PY0 + PLATE, Math.max(PY0, ny));
+  }
+}
+
+/* ---- drift each grain back to its place in the logo ---- */
+function stepHome() {
+  let moving = false;
+  for (let i = 0; i < count; i++) {
+    const dx = home[2*i] - grains[2*i], dy = home[2*i+1] - grains[2*i+1];
+    const d = Math.hypot(dx, dy);
+    if (d < 0.4) { grains[2*i] = home[2*i]; grains[2*i+1] = home[2*i+1]; continue; }
+    moving = true;
+    const r = rates[i], wob = Math.min(d, 60) * 0.06;     // a little scatter while far from home
+    grains[2*i]   += dx * r + (Math.random() - 0.5) * wob;
+    grains[2*i+1] += dy * r + (Math.random() - 0.5) * wob;
+  }
+  if (!moving) { returning = false; disturbed = false; }
+}
+
+function frame(t) {
+  if (auto) {   // slow Lissajous path stands in for a swept frequency
+    // slow low -> high -> low frequency sweep, starting at the low end
+    target.x = 0.5 - 0.5 * Math.cos(t * 0.00012);
+    target.y = 0.5 + 0.45 * Math.sin(t * 0.00033 + 1.3);
+    energy = 1;
+    lastActivity = t;
+  } else {
+    energy *= SETTLE;
+    if (energy < 0.002) energy = 0;
+  }
+
+  const k  = K_MIN + target.x * (K_MAX - K_MIN);
+  const th = Math.PI / 4 + RATIO_WANDER * Math.sin(k * 0.8);
+  const nT = k * Math.cos(th), mT = k * Math.sin(th);
+  const wT = Math.sin(k * 0.45 + 0.6);
+  mode.n += (nT - mode.n) * EASE;
+  mode.m += (mT - mode.m) * EASE;
+  mode.w += (Math.max(-0.85, Math.min(1, wT)) - mode.w) * EASE;
+
+  // Readout: a label scaled to HZ_MIN..HZ_MAX, rising with k squared as plate resonances do.
+  // It is not a measured frequency; the simulation has no sound.
+  const kNow = Math.hypot(mode.n, mode.m);
+  const frac = Math.max(0, Math.min(1, (kNow*kNow - K_MIN*K_MIN) / (K_MAX*K_MAX - K_MIN*K_MIN)));
+  const resting = !disturbed && !returning;   // grains sitting in the logo: plate is still
+  const hz = resting ? 0 : Math.round(HZ_MIN + frac * (HZ_MAX - HZ_MIN));
+  if (hz !== lastHz) { hzEl.textContent = hz + ' Hz'; lastHz = hz; }
+
+  if (!auto && disturbed && !returning && t - lastActivity > RETURN_DELAY) returning = true;
+  if (returning) { target.x = 0; target.y = 0; energy = 0; }   // frequency and color both ease back to rest
+
+  if (grains) {
+    if (returning) stepHome(); else step();
+    const cT = Math.min(1, Math.max(0, target.y));
+    buf32.fill(BLACK);
+    for (let i = 0; i < count; i++) {
+      colorPos[i] += (cT - colorPos[i]) * colorRate[i];
+      const col = LUT[(colorPos[i] * 255) | 0];
+      const px = Math.round(grains[2*i] * dpr), py = Math.round(grains[2*i+1] * dpr);
+      for (let dy = 0; dy < GS; dy++) {
+        const row = (py + dy) * CW + px;
+        if (py + dy >= CH) break;
+        for (let dx = 0; dx < GS && px + dx < CW; dx++) buf32[row + dx] = col;
+      }
+    }
+    ctx.putImageData(frameImg, 0, 0);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---- input: the pointer position stands in for frequency ---- */
+canvas.addEventListener('pointermove', (ev) => {
+  if (auto) return;
+  lastActivity = performance.now(); disturbed = true; returning = false;
+  const r = canvas.getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+  if (lastMove.x !== null) {
+    const d = Math.hypot(x - lastMove.x, y - lastMove.y);
+    energy = Math.min(1, energy + d * 12 + 0.02);
+  }
+  lastMove = { x, y };
+  target.x = Math.min(1, Math.max(0, x));
+  target.y = Math.min(1, Math.max(0, y));
+});
+canvas.addEventListener('pointerleave', () => { lastMove = { x: null, y: null }; });
+
+const hzEl = document.getElementById('hz');
+let lastHz = null;
+const runBtn = document.getElementById('run');
+runBtn.addEventListener('click', () => {
+  auto = !auto;
+  runBtn.textContent = auto ? 'pause' : 'run';
+  disturbed = true; returning = false; lastActivity = performance.now();
+});
+document.getElementById('reset').addEventListener('click', () => {
+  auto = false; runBtn.textContent = 'run'; disturbed = false; returning = false;
+  energy = 0; target = { x: 0, y: 0 };
+  if (home) grains.set(home);
+  if (colorPos) colorPos.fill(0);
+});
+
+const logo = new Image();
+logo.onload = () => { buildGrains(logo); requestAnimationFrame(frame); };
+logo.src = LOGO_SRC;
+</script>
+</body>
+</html>
