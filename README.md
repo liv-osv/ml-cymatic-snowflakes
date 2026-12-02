@@ -4,7 +4,7 @@ These cymatic "snowflake" visuals were inspired by the Resonance project from th
 
 This sketch digitally mimics a tool traditionally used to visualize cymatic patterns. Called a Chladni plate, it consists of a plate onto which a granular medium like salt or sand is placed, which is then vibrated. The plate flexes in response, creating patterns we can see. These patterns are produced only at specific frequencies of vibration when a "standing wave" forms. 
 
-In this simulation, pixels stand in for particles, and moving your pointer across the canvas along the x-axis changes the simulated frequency. The patterns that emerge come from a simplified mathematical model of a vibrating plate and resemble real Chladni figures. Moving the pointer along the y-axis controls the colors of the pixels. The resulting patterns are beautiful and remind me of snowflakes. 
+In this simulation, pixels stand in for particles, and moving your pointer across the canvas along the x-axis changes the simulated frequency. The patterns that emerge come from a simplified mathematical model of a vibrating plate and resemble real Chladni figures. Moving the pointer along the y-axis controls the colors of the pixels. The resulting patterns are beautiful and reminiscent of snowflakes. 
 
 Explore cymatic "snowflakes" here: https://liv-osv.github.io/ml-cymatic-snowflakes
 
