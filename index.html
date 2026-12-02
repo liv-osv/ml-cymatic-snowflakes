@@ -20,7 +20,7 @@
   width: 100%;
   max-width: 72ch;            /* about 72 characters per line; adjust to taste */
   box-sizing: border-box;     /* padding counts inside the width */
-  padding: 0 0px;            /* keeps text off the screen edge on phones */
+  padding: 0 12px;            /* keeps text off the screen edge on phones */
   margin: 48px auto 32px;     /* space above and below the block */
   color: #a9b8c6;
   font: 13px/1.7 ui-monospace, Menlo, monospace;   /* 1.7 = comfortable line spacing */
@@ -30,8 +30,10 @@
 .about ul { list-style: none; padding: 0; margin: 0; }
 
 a { color: #a9b8c6; text-underline-offset: 3px; }
-a:hover, a:focus-visible { color: #fff; }
 a:visited { color: #a9b8c6; }
+a:hover, a:focus-visible { color: #fff; }
+
+.about .learn { margin-top: 2em; }
 
 </style>
 </head>
@@ -45,11 +47,10 @@ a:visited { color: #a9b8c6; }
 </div>
 
 <div class="about">
-<p>These cymatic &ldquo;snowflake&rdquo; visuals were inspired by the Resonance project from the Lab's Critical Matter group, which makes invisible vibrations visible using water and light. Cymatics&mdash;a term derived from the Greek word for wave&mdash;is the study of patterns formed by vibrations.</p>
-<p>This sketch digitally mimics a tool traditionally used to visualize cymatic patterns. Called a Chladni plate, this tool consists of a plate onto which a granular medium like salt or sand is placed, which is then vibrated. The plate flexes in response, creating patterns we can see. These patterns are produced only at specific frequencies of vibration when a "standing wave" forms.</p> 
+<p>These cymatic &ldquo;snowflake&rdquo; visuals were inspired by the Resonance project from the Lab&rdquo;s Critical Matter group, which makes invisible vibrations visible using water and light. Cymatics&mdash;a term derived from the Greek word for wave&mdash;is the study of patterns formed by vibrations.</p>
+<p>This sketch digitally mimics a tool traditionally used to visualize cymatic patterns. Called a Chladni plate, this tool consists of a plate onto which a granular medium like salt or sand is placed, which is then vibrated. The plate flexes in response, creating patterns we can see. These patterns are produced only at specific frequencies of vibration when a &ldquo;standing wave&rdquo; forms.</p> 
 <p>In this simulation, pixels stand in for particles, and moving your pointer across the canvas along the x-axis changes the simulated frequency. The patterns that emerge come from a simplified mathematical model of a vibrating plate and resemble real Chladni figures. Moving the pointer along the y-axis controls the colors of the pixels. The resulting patterns are beautiful and remind me of snowflakes.</p>
-<br>
-<p>⊹ ₊  ⁺‧₊˚ Learn more ˚₊‧⁺  ₊ ⊹</p>
+<p class="learn">⊹ ₊  ⁺‧₊˚ Learn more ˚₊‧⁺  ₊ ⊹</p>
   <ul>
 <li>✦ <a href="https://www.media.mit.edu/projects/resonance_criticalmattergroup/overview">The Resonance project</a></li>
 <li>✦ <a href="https://sciencedemonstrations.fas.harvard.edu/presentations/chladni-plates">Function of Chladni plates</a></li>
