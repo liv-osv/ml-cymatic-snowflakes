@@ -12,10 +12,13 @@
    canvas { display: block; background: #000; width: min(1200px, 100vw, 85vh); height: auto; aspect-ratio: 1 / 1; touch-action: none; cursor: crosshair; }
 @supports (height: 100dvh) { canvas { width: min(1200px, 100vw, 85dvh); } body { min-height: 100dvh; } }
   .controls { margin-top: 10px; display: flex; gap: 18px; }
+  .pair { display: flex; gap: 6px; }
   button { background: none; border: 0; padding: 2px 0; color: #777; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; cursor: pointer; }
-  #title { color: #F0F0F0; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 2px 0; }
-  #hz { color: #909090; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 2px 0; min-width: 8ch; font-variant-numeric: tabular-nums; }
+  .lbl { color: #cfcfcf; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 2px 0; }
+  #title { color: #cfcfcf; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 2px 0; }
+  #hz, #hex { color: #909090; font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; padding: 2px 0; min-width: 8ch; font-variant-numeric: tabular-nums; }
   button:hover, button:focus-visible { color: #fff; outline: none; }
+  #hex { min-width: 0; }
   .about {
   width: 100%;
   max-width: 72ch;            /* about 72 characters per line; adjust to taste */
@@ -40,14 +43,15 @@ a:hover, a:focus-visible { color: #fff; }
 <body>
 <canvas id="plate" width="1200" height="1200"></canvas>
 <div class="controls">
-  <span id="title">cymatic &ldquo;snowflakes&rdquo;</span>
+  <!-- <span id="title">cymatic &ldquo;snowflakes&rdquo;</span> --> 
   <button id="run">run</button>
   <button id="reset">reset</button>
-  <span id="hz">0 Hz</span>
+  <span class="pair"><span class="lbl">y:</span><span id="hex">#ffffff</span></span>
+  <span class="pair"><span class="lbl">x:</span><span id="hz">0 Hz</span></span>
 </div>
 
 <div class="about">
-<p>These cymatic &ldquo;snowflake&rdquo; visuals were inspired by the Resonance project from the Lab&rdquo;s Critical Matter group, which makes invisible vibrations visible using water and light. Cymatics&mdash;a term derived from the Greek word for wave&mdash;is the study of patterns formed by vibrations.</p>
+<p>These <span style="color: #dfe5e8;">cymatic &ldquo;snowflake&rdquo;</span> visuals were inspired by the Resonance project from the Lab&rsquo;s Critical Matter group, which makes invisible vibrations visible using water and light. Cymatics&mdash;a term derived from the Greek word for wave&mdash;is the study of patterns formed by vibrations.</p>
 <p>This sketch digitally mimics a tool traditionally used to visualize cymatic patterns. Called a Chladni plate, this tool consists of a plate onto which a granular medium like salt or sand is placed, which is then vibrated. The plate flexes in response, creating patterns we can see. These patterns are produced only at specific frequencies of vibration when a &ldquo;standing wave&rdquo; forms.</p> 
 <p>In this simulation, pixels stand in for particles, and moving your pointer across the canvas along the x-axis changes the simulated frequency. The patterns that emerge come from a simplified mathematical model of a vibrating plate and resemble real Chladni figures. Moving the pointer along the y-axis controls the colors of the pixels. The resulting patterns are beautiful and reminiscent of snowflakes.</p>
 <p class="learn">⊹ ₊  ⁺‧₊˚ Learn more ˚₊‧⁺  ₊ ⊹</p>
@@ -268,11 +272,13 @@ function frame(t) {
   if (returning) { target.x = 0; target.y = 0; energy = 0; }   // frequency and color both ease back to rest
 
   if (grains) {
-    if (returning) stepHome(); else step();
+        if (returning) stepHome(); else step();
     const cT = Math.min(1, Math.max(0, target.y));
     buf32.fill(BLACK);
+    let colorSum = 0;                                  // ADDED 1: before the loop
     for (let i = 0; i < count; i++) {
       colorPos[i] += (cT - colorPos[i]) * colorRate[i];
+      colorSum += colorPos[i];                         // ADDED 2: inside the loop
       const col = LUT[(colorPos[i] * 255) | 0];
       const px = Math.round(grains[2*i] * dpr), py = Math.round(grains[2*i+1] * dpr);
       for (let dy = 0; dy < GS; dy++) {
@@ -282,6 +288,11 @@ function frame(t) {
       }
     }
     ctx.putImageData(frameImg, 0, 0);
+
+    // ADDED 3: after the loop and after putImageData
+    const c = LUT[Math.round(colorSum / count * 255)];
+    const hexNow = '#' + [c & 255, (c >> 8) & 255, (c >> 16) & 255].map(v => v.toString(16).padStart(2, '0')).join('');
+    if (hexNow !== lastHex) { hexEl.textContent = hexNow; lastHex = hexNow; }
   }
   requestAnimationFrame(frame);
 }
@@ -303,6 +314,8 @@ canvas.addEventListener('pointermove', (ev) => {
 canvas.addEventListener('pointerleave', () => { lastMove = { x: null, y: null }; });
 
 const hzEl = document.getElementById('hz');
+const hexEl = document.getElementById('hex');
+let lastHex = '';
 let lastHz = null;
 const runBtn = document.getElementById('run');
 runBtn.addEventListener('click', () => {
