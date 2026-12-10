@@ -1,4 +1,4 @@
-# ml-cymatic-snowflakes
+# cymatic-snowflakes
 
 These cymatic “snowflakes” visuals were inspired by the Resonance project from the Lab’s Critical Matter group, which makes invisible vibrations visible using water and light. Cymatics—a term derived from the Greek word for wave—is the study of patterns formed by vibrations.
 
@@ -6,7 +6,7 @@ This sketch digitally mimics a Chladni plate, a tool traditionally used to visua
 
 In this simulation, pixels stand in for particles, and moving your pointer across the canvas along the x-axis changes the simulated frequency. The patterns that emerge come from a simplified mathematical model of a vibrating plate and resemble real Chladni figures. Moving the pointer along the y-axis controls the colors of the pixels. The resulting patterns are beautiful and reminiscent of snowflakes. 
 
-Explore cymatic "snowflakes" here: https://liv-osv.github.io/ml-cymatic-snowflakes
+Explore cymatic "snowflakes" here: https://liv-osv.github.io/cymatic-snowflakes
 
 
 
