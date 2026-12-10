@@ -1,6 +1,6 @@
 # cymatic-snowflakes
 
-These cymatic “snowflakes” visuals were inspired by the Resonance project from the Lab’s Critical Matter group, which makes invisible vibrations visible using water and light. Cymatics—a term derived from the Greek word for wave—is the study of patterns formed by vibrations.
+These cymatic “snowflakes” visuals were inspired by the Resonance project from the MIT Media Lab’s Critical Matter group, which makes invisible vibrations visible using water and light. Cymatics—a term derived from the Greek word for wave—is the study of patterns formed by vibrations.
 
 This sketch digitally mimics a Chladni plate, a tool traditionally used to visualize cymatic patterns. It consists of a flat metal sheet that is sprinkled with a granular medium like salt or sand and then vibrated. The sheet flexes in response to the vibrations, creating patterns we can see when “standing waves” form at specific frequencies.
 
